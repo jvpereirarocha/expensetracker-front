@@ -7,6 +7,8 @@ import HomeView from '@/features/dashboard/views/HomeView.vue'
 import TransactionsView from '@/features/transactions/views/TransactionsView.vue'
 import TransactionUpsertView from '@/features/transactions/views/TransactionUpsertView.vue'
 import ChartsView from '@/features/charts/views/ChartsView.vue'
+import AccountsView from '@/features/accounts/views/AccountsView.vue'
+import AccountUpsertView from '@/features/accounts/views/AccountUpsertView.vue'
 import { useAuthStore } from '@/features/auth/store/authStore'
 
 const routes = [
@@ -51,6 +53,33 @@ const routes = [
     path: '/transactions/:id/edit',
     name: 'TransactionEdit',
     component: TransactionUpsertView,
+    meta: {
+      requiresLayout: true,
+      requiresAuth: true,
+    },
+  },
+  {
+    path: '/accounts',
+    name: 'Accounts',
+    component: AccountsView,
+    meta: {
+      requiresLayout: true,
+      requiresAuth: true,
+    },
+  },
+  {
+    path: '/accounts/new',
+    name: 'AccountCreate',
+    component: AccountUpsertView,
+    meta: {
+      requiresLayout: true,
+      requiresAuth: true,
+    },
+  },
+  {
+    path: '/accounts/:id/edit',
+    name: 'AccountEdit',
+    component: AccountUpsertView,
     meta: {
       requiresLayout: true,
       requiresAuth: true,

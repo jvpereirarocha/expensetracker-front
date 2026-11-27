@@ -8,6 +8,7 @@ const props = defineProps({
   type: { type: String, default: 'text' },
   placeholder: { type: String, default: '' },
   required: { type: Boolean, default: false },
+  maxlength: { type: [Number, String], default: null },
 })
 
 defineEmits(['update:modelValue'])
@@ -33,6 +34,7 @@ const inputType = computed(() => {
         :value="modelValue"
         :placeholder="placeholder"
         :required="required"
+        :maxlength="maxlength"
         class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition-shadow pr-10"
         @input="$emit('update:modelValue', $event.target.value)"
       />
