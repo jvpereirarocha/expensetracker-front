@@ -29,7 +29,8 @@ const page = (accounts, overrides = {}) => ({
   next: null,
   ...overrides,
 })
-const httpError = (status, detail) => Object.assign(new Error('http'), { response: { status, data: { detail } } })
+const httpError = (status, detail) =>
+  Object.assign(new Error('http'), { response: { status, data: { detail } } })
 
 // Promessa resolvida manualmente, para controlar a ordem das respostas
 const deferred = () => {
