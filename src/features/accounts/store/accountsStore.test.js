@@ -97,7 +97,7 @@ describe('accountsStore', () => {
     expect(api.post).toHaveBeenCalledWith('/api/v1/accounts/', body)
 
     api.post.mockRejectedValueOnce(httpError(400, 'Formato incorreto para o valor.'))
-    await expect(store.createAccount(body)).rejects.toThrow()
+    await expect(store.createAccount(body)).rejects.toThrow('http')
     expect(store.error).toBe('Formato incorreto para o valor.')
   })
 
@@ -105,7 +105,7 @@ describe('accountsStore', () => {
     api.patch.mockRejectedValue(httpError(422, [{ msg: 'cannot be null: bankId' }, { msg: 'x' }]))
     const store = useAccountsStore()
 
-    await expect(store.updateAccount(5, { nickname: null })).rejects.toThrow()
+    await expect(store.updateAccount(5, { nickname: null })).rejects.toThrow('http')
 
     expect(api.patch).toHaveBeenCalledWith('/api/v1/accounts/5', { nickname: null })
     expect(store.error).toBe('cannot be null: bankId; x')
