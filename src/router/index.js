@@ -10,6 +10,7 @@ import ChartsView from '@/features/charts/views/ChartsView.vue'
 import AccountsView from '@/features/accounts/views/AccountsView.vue'
 import AccountUpsertView from '@/features/accounts/views/AccountUpsertView.vue'
 import CardsView from '@/features/cards/views/CardsView.vue'
+import CardDetailView from '@/features/cards/views/CardDetailView.vue'
 import CardUpsertView from '@/features/cards/views/CardUpsertView.vue'
 import { useAuthStore } from '@/features/auth/store/authStore'
 
@@ -109,6 +110,15 @@ const routes = [
     path: '/cards/:id/edit',
     name: 'CardEdit',
     component: CardUpsertView,
+    meta: {
+      requiresLayout: true,
+      requiresAuth: true,
+    },
+  },
+  {
+    path: '/cards/:id',
+    name: 'CardDetail',
+    component: CardDetailView,
     meta: {
       requiresLayout: true,
       requiresAuth: true,
