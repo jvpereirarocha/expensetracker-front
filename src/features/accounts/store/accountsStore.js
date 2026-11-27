@@ -27,6 +27,10 @@ export const useAccountsStore = defineStore('accounts', {
   }),
 
   actions: {
+    clearError() {
+      this.error = null
+    },
+
     async fetchAccounts(page = 1) {
       this.isLoading = true
       this.error = null

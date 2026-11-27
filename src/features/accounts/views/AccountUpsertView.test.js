@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import api from '@/app/api'
 import AccountUpsertView from '@/features/accounts/views/AccountUpsertView.vue'
 import AccountForm from '@/features/accounts/components/AccountForm.vue'
@@ -10,8 +10,9 @@ vi.mock('@/app/api', () => ({
 }))
 
 const push = vi.fn()
+const replace = vi.fn()
 const route = { params: {} }
-vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push }) }))
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push, replace }) }))
 
 const bank = { bankId: 3, code: 341, name: 'ITAÚ UNIBANCO' }
 const account = {
@@ -45,6 +46,7 @@ describe('AccountUpsertView', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
     push.mockReset()
+    replace.mockReset()
     route.params = {}
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
@@ -111,9 +113,25 @@ describe('AccountUpsertView', () => {
     api.get.mockRejectedValue(httpError(404, 'Account not found'))
     await mountView()
 
-    expect(push).toHaveBeenCalledWith({
+    // replace: o Voltar do navegador não cai de novo na edição inexistente
+    expect(replace).toHaveBeenCalledWith({
       name: 'Accounts',
       state: { notice: 'Conta não encontrada' },
     })
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('does not show a list error left in the store on a fresh form', async () => {
+    api.get.mockRejectedValueOnce(new Error('boom'))
+    const pinia = createPinia()
+    const { useAccountsStore } = await import('@/features/accounts/store/accountsStore')
+    setActivePinia(pinia)
+    await useAccountsStore().fetchAccounts()
+    expect(useAccountsStore().error).toBe('Erro ao carregar contas.')
+
+    const wrapper = mount(AccountUpsertView, { global: { plugins: [pinia] } })
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Erro ao carregar contas.')
   })
 })

@@ -9,7 +9,7 @@ import { extractApiError } from '@/utils/apiError'
 const route = useRoute()
 const router = useRouter()
 
-const { getAccount, createAccount, updateAccount, error: saveError } = useAccounts()
+const { getAccount, createAccount, updateAccount, clearError, error: saveError } = useAccounts()
 
 const isEditing = computed(() => !!route.params.id)
 const isLoading = ref(isEditing.value)
@@ -19,6 +19,8 @@ const initialData = ref({})
 const initialBank = ref(null)
 
 onMounted(async () => {
+  // Erro de outra tela (ex.: falha ao listar) não pertence a este formulário
+  clearError()
   if (!isEditing.value) return
   try {
     const account = await getAccount(route.params.id)
@@ -26,7 +28,8 @@ onMounted(async () => {
     initialBank.value = account.bank
   } catch (err) {
     if (err?.response?.status === 404) {
-      router.push({ name: 'Accounts', state: { notice: 'Conta não encontrada' } })
+      // replace: o Voltar do navegador não volta para a edição inexistente
+      router.replace({ name: 'Accounts', state: { notice: 'Conta não encontrada' } })
       return
     }
     loadError.value = extractApiError(err, 'Erro ao carregar conta.')

@@ -21,6 +21,15 @@ const text = ref('')
 const isOpen = ref(false)
 const hasSearched = ref(false)
 const highlighted = ref(-1)
+const hasFocus = ref(false)
+// Busca digitada aguardando debounce/resposta: a lista antiga fica escondida
+const isPending = ref(false)
+// Identifica a busca válida; blur/escolha invalidam buscas em andamento
+let searchToken = 0
+const cancelPendingSearch = () => {
+  searchToken++
+  isPending.value = false
+}
 
 const bankLabel = (bank) =>
   bank.code !== null && bank.code !== undefined ? `${bank.code} — ${bank.name}` : bank.name
@@ -36,11 +45,14 @@ watch(
   { immediate: true },
 )
 
-const runSearch = async (search) => {
+const runSearch = async (search, token = ++searchToken) => {
+  if (token !== searchToken) return
   await searchBanks(search)
+  if (token !== searchToken) return
+  isPending.value = false
   hasSearched.value = true
   highlighted.value = -1
-  isOpen.value = true
+  isOpen.value = hasFocus.value && props.modelValue === null
 }
 
 const debouncedSearch = useDebounceFn(runSearch, 300)
@@ -49,10 +61,13 @@ const onInput = (event) => {
   text.value = event.target.value
   // Digitar depois de escolher desfaz a escolha
   if (props.modelValue !== null) emit('update:modelValue', null)
-  debouncedSearch(text.value.trim())
+  isPending.value = true
+  isOpen.value = false
+  debouncedSearch(text.value.trim(), ++searchToken)
 }
 
 const onFocus = () => {
+  hasFocus.value = true
   if (!text.value.trim()) {
     runSearch('')
   } else if (props.modelValue === null && hasSearched.value) {
@@ -60,7 +75,14 @@ const onFocus = () => {
   }
 }
 
+const onBlur = () => {
+  hasFocus.value = false
+  isOpen.value = false
+  cancelPendingSearch()
+}
+
 const choose = (bank) => {
+  cancelPendingSearch()
   text.value = bankLabel(bank)
   isOpen.value = false
   highlighted.value = -1
@@ -74,16 +96,17 @@ const onKeydown = (event) => {
   }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
-    if (!results.value.length) return
+    if (isPending.value || !results.value.length) return
     isOpen.value = true
     const step = event.key === 'ArrowDown' ? 1 : -1
     const last = results.value.length - 1
     highlighted.value = Math.min(Math.max(highlighted.value + step, 0), last)
     return
   }
-  if (event.key === 'Enter' && isOpen.value) {
+  if (event.key === 'Enter' && (isOpen.value || isPending.value)) {
     // Não submete o formulário enquanto a lista está aberta
     event.preventDefault()
+    if (isPending.value) return
     const bank = results.value[highlighted.value]
     if (bank) choose(bank)
   }
@@ -107,7 +130,7 @@ const onKeydown = (event) => {
         class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition-shadow"
         @input="onInput"
         @focus="onFocus"
-        @blur="isOpen = false"
+        @blur="onBlur"
         @keydown="onKeydown"
       />
 

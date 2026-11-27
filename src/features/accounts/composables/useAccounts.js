@@ -31,6 +31,7 @@ export function useAccounts() {
   const updateAccount = (id, payload) => store.updateAccount(id, payload)
   const deleteAccount = (id) => store.deleteAccount(id)
   const searchBanks = (search) => store.searchBanks(search)
+  const clearError = () => store.clearError()
 
   return {
     accounts,
@@ -46,5 +47,6 @@ export function useAccounts() {
     updateAccount,
     deleteAccount,
     searchBanks,
+    clearError,
   }
 }

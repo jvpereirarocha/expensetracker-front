@@ -21,6 +21,8 @@ const mountSelect = (props = {}) => {
 
 // Digita e espera o debounce + a resposta da API
 const typeAndSearch = async (wrapper, text) => {
+  await wrapper.find('input').trigger('focus')
+  await flushPromises()
   await wrapper.find('input').setValue(text)
   vi.advanceTimersByTime(300)
   await flushPromises()
@@ -131,5 +133,44 @@ describe('BankSelect', () => {
 
     expect(wrapper.find('input').element.value).toBe('341 — ITAÚ UNIBANCO S.A.')
     expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('blur cancels the pending search and keeps the list closed', async () => {
+    const wrapper = mountSelect()
+    await typeAndSearch(wrapper, 'it')
+    const callsBefore = api.get.mock.calls.length
+    const input = wrapper.find('input')
+    await input.setValue('ita')
+    await input.trigger('blur')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+
+    expect(api.get.mock.calls.length).toBe(callsBefore)
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+  })
+
+  it('a slow response arriving after blur keeps the list closed', async () => {
+    let resolve
+    api.get.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    const wrapper = mountSelect()
+    const input = wrapper.find('input')
+    await input.trigger('focus')
+    await input.trigger('blur')
+    resolve({ data: [itau] })
+    await flushPromises()
+
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+  })
+
+  it('while a typed search is pending, the stale list is hidden and Enter does not choose', async () => {
+    const wrapper = mountSelect()
+    await typeAndSearch(wrapper, 'b')
+    const input = wrapper.find('input')
+    await input.setValue('ita')
+
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 })
