@@ -7,6 +7,7 @@ export function useAccounts() {
   const accounts = computed(() => store.accounts)
   const pagination = computed(() => store.pagination)
   const banks = computed(() => store.banks)
+  const allAccounts = computed(() => store.allAccounts)
   const isLoading = computed(() => store.isLoading)
   const error = computed(() => store.error)
 
@@ -26,6 +27,7 @@ export function useAccounts() {
     }
   }
 
+  const loadAllAccounts = () => store.fetchAllAccounts()
   const getAccount = (id) => store.fetchAccount(id)
   const createAccount = (payload) => store.createAccount(payload)
   const updateAccount = (id, payload) => store.updateAccount(id, payload)
@@ -37,6 +39,8 @@ export function useAccounts() {
     accounts,
     pagination,
     banks,
+    allAccounts,
+    loadAllAccounts,
     isLoading,
     error,
     loadAccounts,

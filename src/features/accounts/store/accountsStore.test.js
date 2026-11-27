@@ -184,4 +184,37 @@ describe('accountsStore', () => {
 
     expect(store.banks).toEqual([])
   })
+
+  it('fetchAllAccounts follows next until null with itemsPerPage 20', async () => {
+    const { cards: _cards, ...withoutCards } = account({ accountId: 3 })
+    api.get
+      .mockResolvedValueOnce({ data: page([account({ accountId: 1 })], { next: 2 }) })
+      .mockResolvedValueOnce({ data: page([account({ accountId: 2 })], { page: 2, next: 3 }) })
+      .mockResolvedValueOnce({ data: page([withoutCards], { page: 3, next: null }) })
+    const store = useAccountsStore()
+
+    const all = await store.fetchAllAccounts()
+
+    expect(api.get.mock.calls.map((call) => call[1].params)).toEqual([
+      { page: 1, itemsPerPage: 20 },
+      { page: 2, itemsPerPage: 20 },
+      { page: 3, itemsPerPage: 20 },
+    ])
+    expect(all.map((a) => a.accountId)).toEqual([1, 2, 3])
+    expect(all[2].cards).toEqual([])
+    expect(store.allAccounts).toEqual(all)
+  })
+
+  it('fetchAllAccounts does not touch the paginated list', async () => {
+    api.get.mockResolvedValue({ data: page([account()]) })
+    const store = useAccountsStore()
+    store.accounts = ['keep']
+    store.pagination.page = 4
+
+    await store.fetchAllAccounts()
+
+    expect(store.accounts).toEqual(['keep'])
+    expect(store.pagination.page).toBe(4)
+    expect(store.error).toBeNull()
+  })
 })

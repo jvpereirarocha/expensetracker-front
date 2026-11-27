@@ -7,6 +7,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { accountDisplayName } from '@/features/accounts/utils/accountDisplay'
 import { extractApiError } from '@/utils/apiError'
+import { consumeHistoryNotice } from '@/utils/historyNotice'
 
 const router = useRouter()
 const { accounts, pagination, isLoading, error, loadAccounts, nextPage, prevPage, deleteAccount } =
@@ -20,14 +21,7 @@ const deleteError = ref('')
 const isDeleting = ref(false)
 
 onMounted(async () => {
-  const state = window.history.state
-  if (state?.notice) {
-    notice.value = state.notice
-    // Remove o aviso do histórico para não reaparecer ao recarregar a página
-    // eslint-disable-next-line no-unused-vars
-    const { notice: _notice, ...rest } = state
-    window.history.replaceState(rest, '')
-  }
+  notice.value = consumeHistoryNotice()
   await loadAccounts()
 })
 

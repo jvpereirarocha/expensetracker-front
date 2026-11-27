@@ -6,6 +6,8 @@ const apiAccounts = '/api/v1/accounts'
 const apiBanks = '/api/v1/banks/'
 
 export const ITEMS_PER_PAGE = 10
+// Máximo aceito pelo back; usado para carregar todas as contas (selects e mapas de nome)
+const ALL_ACCOUNTS_PAGE_SIZE = 20
 
 // Contador fora do state: identifica a busca de bancos mais recente
 let latestBankSearch = 0
@@ -21,6 +23,7 @@ export const useAccountsStore = defineStore('accounts', {
       prev: null,
       next: null,
     },
+    allAccounts: [],
     banks: [],
     isLoading: false,
     error: null,
@@ -55,6 +58,21 @@ export const useAccountsStore = defineStore('accounts', {
       } finally {
         this.isLoading = false
       }
+    },
+
+    // Todas as páginas de contas; não mexe na lista paginada. Lança o erro original.
+    async fetchAllAccounts() {
+      const all = []
+      let page = 1
+      while (page !== null && page !== undefined) {
+        const { data } = await api.get(`${apiAccounts}/`, {
+          params: { page, itemsPerPage: ALL_ACCOUNTS_PAGE_SIZE },
+        })
+        all.push(...data.accounts.map((account) => ({ ...account, cards: account.cards ?? [] })))
+        page = data.next
+      }
+      this.allAccounts = all
+      return all
     },
 
     async fetchAccount(id) {
