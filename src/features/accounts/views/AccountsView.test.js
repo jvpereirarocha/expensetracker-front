@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import api from '@/app/api'
 import AccountsView from '@/features/accounts/views/AccountsView.vue'
@@ -35,7 +35,7 @@ const httpError = (status, detail) =>
 
 const mountView = async () => {
   const wrapper = mount(AccountsView, {
-    global: { plugins: [createPinia()] },
+    global: { plugins: [createPinia()], stubs: { RouterLink: RouterLinkStub } },
     attachTo: document.body,
   })
   await flushPromises()
@@ -144,5 +144,27 @@ describe('AccountsView', () => {
       .find((b) => b.text() === 'Nova conta')
       .trigger('click')
     expect(push).toHaveBeenCalledWith({ name: 'AccountCreate' })
+  })
+
+  it('shows the linked cards and the "+ cadastrar cartão" link with accountId', async () => {
+    api.get.mockResolvedValue(page([account]))
+    const wrapper = await mountView()
+
+    const links = wrapper.findAllComponents(RouterLinkStub)
+    expect(links.map((l) => [l.text(), l.props('to')])).toEqual([
+      ['Nubank •••• 1234', { name: 'CardDetail', params: { id: 1 } }],
+      ['+ cadastrar cartão', { name: 'CardCreate', query: { accountId: 1 } }],
+    ])
+  })
+
+  it('an account without cards does not break and still shows the add-card link', async () => {
+    const { cards: _cards, ...withoutCards } = account
+    api.get.mockResolvedValue(page([{ ...withoutCards, accountId: 5 }]))
+    const wrapper = await mountView()
+
+    const links = wrapper.findAllComponents(RouterLinkStub)
+    expect(links.map((l) => [l.text(), l.props('to')])).toEqual([
+      ['+ cadastrar cartão', { name: 'CardCreate', query: { accountId: 5 } }],
+    ])
   })
 })

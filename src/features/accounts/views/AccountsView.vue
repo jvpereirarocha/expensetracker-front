@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccounts } from '@/features/accounts/composables/useAccounts'
 import AccountsList from '@/features/accounts/components/AccountsList.vue'
+import CardChips from '@/features/cards/components/CardChips.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { accountDisplayName } from '@/features/accounts/utils/accountDisplay'
@@ -92,7 +93,19 @@ const confirmDelete = async () => {
     </div>
 
     <template v-else-if="accounts.length">
-      <AccountsList :accounts="accounts" @edit="goToEdit" @delete="askDelete" />
+      <AccountsList :accounts="accounts" @edit="goToEdit" @delete="askDelete">
+        <template #account-extra="{ account }">
+          <div class="flex flex-wrap items-center gap-2 mt-2">
+            <CardChips :cards="account.cards ?? []" />
+            <router-link
+              :to="{ name: 'CardCreate', query: { accountId: account.accountId } }"
+              class="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            >
+              + cadastrar cartão
+            </router-link>
+          </div>
+        </template>
+      </AccountsList>
 
       <div
         class="flex items-center justify-between bg-white px-6 py-3 rounded-xl shadow-sm border border-slate-100"
