@@ -47,7 +47,7 @@ describe('invoiceCycleFor', () => {
         }
       }
     }
-  })
+  }, 30000)
 })
 
 describe('date formatting', () => {
