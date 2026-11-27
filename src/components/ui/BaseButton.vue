@@ -3,6 +3,7 @@ defineProps({
   variant: { type: String, default: 'primary' },
   isLoading: { type: Boolean, default: false },
   type: { type: String, default: 'button' },
+  disabled: { type: Boolean, default: false },
 })
 </script>
 
@@ -17,9 +18,9 @@ defineProps({
         variant === 'outline',
       'bg-red-600 text-white hover:bg-red-700 focus:ring-2 focus:ring-offset-2 focus:ring-red-600':
         variant === 'danger',
-      'opacity-75 cursor-not-allowed': isLoading,
+      'opacity-75 cursor-not-allowed': isLoading || disabled,
     }"
-    :disabled="isLoading"
+    :disabled="isLoading || disabled"
   >
     <svg
       v-if="isLoading"
