@@ -79,6 +79,8 @@ const mockApi = (overrides = {}) => {
     if (url === '/api/v1/cards/1') return reply(options.card)
     if (url === '/api/v1/cards/1/invoices') {
       const year = config.params?.year
+      if (options.invoicesError && !year) return reply(options.invoicesError)
+      if (options.yearError && year) return reply(options.yearError)
       return reply({
         data: year ? options.invoices.filter((i) => i.referenceYear === year) : options.invoices,
       })
@@ -261,5 +263,58 @@ describe('CardDetailView', () => {
     )
     expect(newerButton(wrapper).exists()).toBe(true)
     expect(newerButton(wrapper).element.disabled).toBe(false)
+  })
+
+  it('a failed year change keeps the previous year selected and shows the error', async () => {
+    mockApi({ yearError: httpError(500, 'Erro interno') })
+    const wrapper = await mountView()
+
+    await yearSelect(wrapper).setValue('2026')
+    await flushPromises()
+
+    expect(yearSelect(wrapper).element.value).toBe('2027')
+    expect(title(wrapper)).toBe('Fatura de janeiro/2027')
+    expect(wrapper.find('[data-test="invoice-panel"]').text()).toContain('Erro interno')
+  })
+
+  it('a failed invoice list keeps the card header and shows the error in the invoices area', async () => {
+    mockApi({ invoicesError: httpError(500, 'Falha ao listar faturas') })
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-test="card-name"]').text()).toBe('Nubank •••• 1234')
+    expect(wrapper.text()).toContain('Falha ao listar faturas')
+    expect(wrapper.text()).not.toContain('Nenhuma fatura ainda')
+  })
+
+  it('after leaving the page, a late card 404 does not redirect', async () => {
+    let rejectCard
+    mockApi({ card: new Promise((_, reject) => (rejectCard = reject)) })
+    const wrapper = mount(CardDetailView, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    wrapper.unmount()
+    rejectCard(httpError(404, 'Card with id 1 not found'))
+    await flushPromises()
+
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('after leaving the page, a late invoice list does not touch the URL', async () => {
+    let resolveInvoices
+    mockApi()
+    const original = api.get.getMockImplementation()
+    api.get.mockImplementation((url, config) =>
+      url === '/api/v1/cards/1/invoices'
+        ? new Promise((resolve) => (resolveInvoices = () => resolve({ data: invoices })))
+        : original(url, config),
+    )
+    const wrapper = mount(CardDetailView, { global: { plugins: [createPinia()] } })
+    await flushPromises()
+
+    wrapper.unmount()
+    resolveInvoices()
+    await flushPromises()
+
+    expect(replace).not.toHaveBeenCalled()
   })
 })

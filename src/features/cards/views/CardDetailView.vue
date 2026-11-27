@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccounts } from '@/features/accounts/composables/useAccounts'
 import { useCards } from '@/features/cards/composables/useCards'
@@ -39,6 +39,14 @@ const selectedId = ref(null)
 const invoiceDetail = ref(null)
 const invoiceError = ref('')
 const isInvoiceLoading = ref(false)
+// Falha ao listar as faturas do cartão (o cabeçalho do cartão continua visível)
+const invoicesListError = ref('')
+
+// Trabalho assíncrono que termina depois de sair da página não mexe em rota/URL
+let isActive = true
+onBeforeUnmount(() => {
+  isActive = false
+})
 
 const years = computed(() => invoiceYears(allInvoices.value))
 const selectedSummary = computed(
@@ -65,10 +73,16 @@ const queryNumber = (value) => {
   return Number.isInteger(number) && number > 0 ? number : null
 }
 
+const yearOf = (invoiceId) =>
+  [...yearInvoices.value, ...allInvoices.value].find((invoice) => invoice.invoiceId === invoiceId)
+    ?.referenceYear ?? selectedYear.value
+
 const selectInvoice = async (invoiceId) => {
+  if (!isActive) return
   selectedId.value = invoiceId
   invoiceError.value = ''
-  router.replace({ query: { year: selectedYear.value, invoice: invoiceId } })
+  // Ano da própria fatura: durante uma troca de ano em andamento, não mistura ano novo e fatura antiga
+  router.replace({ query: { year: yearOf(invoiceId), invoice: invoiceId } })
   isInvoiceLoading.value = true
   try {
     const detail = await loadInvoice(cardId.value, invoiceId)
@@ -84,15 +98,18 @@ const selectInvoice = async (invoiceId) => {
 }
 
 const changeYear = async (year) => {
+  const previousYear = selectedYear.value
   selectedYear.value = year
   invoiceError.value = ''
   try {
     const list = await loadInvoices(cardId.value, year)
-    if (!list) return
+    if (!list || !isActive) return
     yearInvoices.value = list
     const chosen = pickInvoiceInYear(list)
     if (chosen) await selectInvoice(chosen.invoiceId)
   } catch (err) {
+    // Volta o select para o ano que o painel e as setas ainda mostram
+    if (selectedYear.value === year) selectedYear.value = previousYear
     invoiceError.value = extractApiError(err, 'Erro ao carregar faturas.')
   }
 }
@@ -108,11 +125,15 @@ const loadAccountName = async (accountId) => {
 
 onMounted(async () => {
   loadCategories()
+  // Faturas em paralelo, mas uma falha nelas não esconde o cartão
+  const invoicesRequest = loadInvoices(cardId.value).catch((err) => {
+    invoicesListError.value = extractApiError(err, 'Erro ao carregar faturas.')
+    return null
+  })
   try {
-    const [loadedCard, invoices] = await Promise.all([
-      getCard(cardId.value),
-      loadInvoices(cardId.value),
-    ])
+    const loadedCard = await getCard(cardId.value)
+    const invoices = await invoicesRequest
+    if (!isActive) return
     card.value = loadedCard
     allInvoices.value = invoices ?? []
     loadAccountName(loadedCard.accountId)
@@ -128,6 +149,7 @@ onMounted(async () => {
       selectInvoice(initial.invoiceId)
     }
   } catch (err) {
+    if (!isActive) return
     if (err?.response?.status === 404) {
       router.replace({ name: 'Cards', state: { notice: 'Cartão não encontrado' } })
       return
@@ -201,6 +223,13 @@ const goToEdit = () => router.push({ name: 'CardEdit', params: { id: cardId.valu
         class="p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100"
       >
         {{ invoiceError }}
+      </div>
+
+      <div
+        v-else-if="invoicesListError"
+        class="p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100"
+      >
+        {{ invoicesListError }}
       </div>
 
       <div
