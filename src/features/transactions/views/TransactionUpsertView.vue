@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTransactions } from '@/features/transactions/composables/useTransactions'
 import TransactionForm from '../components/TransactionForm.vue'
+import { toApiCurrency, fromApiCurrency, toApiDate, fromApiDate } from '@/utils/formatters'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,42 +24,6 @@ const isSaving = ref(false)
 
 const initialData = ref({})
 
-const formatToInputDate = (brDate) => {
-  if (!brDate) return ''
-  const parts = brDate.split('/')
-  if (parts.length === 3) {
-    const [day, month, year] = parts
-    return `${year}-${month}-${day}`
-  }
-  return brDate
-}
-
-const formatToInputCurrency = (brCurrency) => {
-  if (!brCurrency) return ''
-  const cleanString = brCurrency.replace('R$', '').trim().replace(/\./g, '').replace(',', '.')
-  return parseFloat(cleanString) || 0
-}
-
-// Função para formatar a data do input HTML (YYYY-MM-DD) para a API (DD/MM/YYYY)
-const formatToApiDate = (isoDate) => {
-  if (!isoDate) return ''
-  if (isoDate.includes('/')) return isoDate // Se já estiver formatado, ignora
-  const [year, month, day] = isoDate.split('-')
-  return `${day}/${month}/${year}`
-}
-const formatToApiCurrency = (value) => {
-  if (!value) return 'R$ 0,00'
-  // Converte para float substituindo vírgula por ponto (caso o usuário digite 221,50)
-  const number = parseFloat(String(value).replace(',', '.'))
-  if (isNaN(number)) return 'R$ 0,00'
-
-  const formattedNumber = number.toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-  return `R$ ${formattedNumber}`
-}
-
 onMounted(async () => {
   isLoading.value = true
   try {
@@ -69,11 +34,11 @@ onMounted(async () => {
       const data = await getTransactionById(route.params.id)
       initialData.value = {
         description: data.description,
-        amount: formatToInputCurrency(data.amount),
+        amount: fromApiCurrency(data.amount),
         typeOfTransaction: data.typeOfTransaction,
         category: getCategoryName(data.categoryId), // Lembre-se que o backend pede o NOME da categoria no POST
-        registrationDate: formatToInputDate(data.registrationDate),
-        dueDate: formatToInputDate(data.dueDate),
+        registrationDate: fromApiDate(data.registrationDate),
+        dueDate: fromApiDate(data.dueDate),
         status: data.status || 'NOT_PAID',
       }
     }
@@ -92,14 +57,14 @@ const handleSubmit = async (payload) => {
   try {
     const apiPayload = {
       description: payload.description,
-      amount: formatToApiCurrency(payload.amount), // Garante que é string
+      amount: toApiCurrency(payload.amount), // Garante que é string
       typeOfTransaction: payload.typeOfTransaction || 'expense',
       category: payload.category, // O formulário deve emitir o nome da categoria
-      // registrationDate: formatToApiDate(payload.registrationDate),
+      // registrationDate: toApiDate(payload.registrationDate),
       registrationDate: payload.registrationDate
-        ? formatToApiDate(payload.registrationDate)
-        : formatToApiDate(new Date().toISOString().split('T')[0]),
-      dueDate: payload.dueDate ? formatToApiDate(payload.dueDate) : '',
+        ? toApiDate(payload.registrationDate)
+        : toApiDate(new Date().toISOString().split('T')[0]),
+      dueDate: payload.dueDate ? toApiDate(payload.dueDate) : '',
       status: payload.status || 'NOT_PAID',
     }
 
