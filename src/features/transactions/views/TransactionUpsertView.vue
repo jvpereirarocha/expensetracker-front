@@ -3,7 +3,10 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTransactions } from '@/features/transactions/composables/useTransactions'
 import TransactionForm from '../components/TransactionForm.vue'
-import { toApiCurrency, fromApiCurrency, toApiDate, fromApiDate } from '@/utils/formatters'
+import {
+  buildTransactionPayload,
+  toTransactionForm,
+} from '@/features/transactions/utils/transactionPayload'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,15 +35,7 @@ onMounted(async () => {
 
     if (isEditing.value) {
       const data = await getTransactionById(route.params.id)
-      initialData.value = {
-        description: data.description,
-        amount: fromApiCurrency(data.amount),
-        typeOfTransaction: data.typeOfTransaction,
-        category: getCategoryName(data.categoryId), // Lembre-se que o backend pede o NOME da categoria no POST
-        registrationDate: fromApiDate(data.registrationDate),
-        dueDate: fromApiDate(data.dueDate),
-        status: data.status || 'NOT_PAID',
-      }
+      initialData.value = toTransactionForm(data, getCategoryName)
     }
   } catch (error) {
     console.error('Erro ao carregar dados:', error)
@@ -55,20 +50,7 @@ const handleCancel = () => {
 const handleSubmit = async (payload) => {
   isSaving.value = true
   try {
-    const apiPayload = {
-      description: payload.description,
-      amount: toApiCurrency(payload.amount), // Garante que é string
-      typeOfTransaction: payload.typeOfTransaction || 'expense',
-      category: payload.category, // O formulário deve emitir o nome da categoria
-      // registrationDate: toApiDate(payload.registrationDate),
-      registrationDate: payload.registrationDate
-        ? toApiDate(payload.registrationDate)
-        : toApiDate(new Date().toISOString().split('T')[0]),
-      dueDate: payload.dueDate ? toApiDate(payload.dueDate) : '',
-      status: payload.status || 'NOT_PAID',
-    }
-
-    console.log('Enviando para a API do backend => ', apiPayload)
+    const apiPayload = buildTransactionPayload(payload)
 
     if (isEditing.value) {
       await updateTransaction(route.params.id, apiPayload)
