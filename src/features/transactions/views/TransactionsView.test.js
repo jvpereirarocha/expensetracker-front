@@ -154,4 +154,39 @@ describe('TransactionsView', () => {
     expect(wrapper.text()).toContain('Compra registrada em 10 parcelas')
     expect(window.history.state.notice).toBeUndefined()
   })
+
+  describe('payment filters', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => vi.useRealTimers())
+
+    const lastListParams = () =>
+      api.get.mock.calls.filter(([url]) => url === '/api/v1/transactions').at(-1)[1].params
+
+    it('filtering by card 1 sends cardId 1 and no empty accountId', async () => {
+      const wrapper = await mountView()
+
+      await wrapper.find('#filterCard').setValue('1')
+      await vi.advanceTimersByTimeAsync(500)
+      await flushPromises()
+
+      expect(lastListParams()).toEqual({ page: 1, cardId: 1 })
+    })
+
+    it('"Limpar Filtros" resets payment method, account and card', async () => {
+      const wrapper = await mountView()
+      await wrapper.find('#filterPaymentMethod').setValue('credit_card')
+      await wrapper.find('#filterCard').setValue('1')
+      await vi.advanceTimersByTimeAsync(500)
+
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Limpar Filtros')
+        .trigger('click')
+      await flushPromises()
+
+      expect(lastListParams()).toEqual({ page: 1 })
+      expect(wrapper.find('#filterPaymentMethod').element.value).toBe('')
+      expect(wrapper.find('#filterCard').element.value).toBe('')
+    })
+  })
 })

@@ -6,6 +6,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import TransactionsFilter from '../components/TransactionsFilter.vue'
 import { statusLabels } from '@/features/transactions/constants/statusLabels'
 import { useCards } from '@/features/cards/composables/useCards'
+import { useAccounts } from '@/features/accounts/composables/useAccounts'
 import { paymentLabel } from '@/features/transactions/utils/paymentDisplay'
 import { parseInstallment } from '@/features/transactions/utils/installments'
 import { consumeHistoryNotice } from '@/utils/historyNotice'
@@ -29,6 +30,11 @@ const {
   deleteTransaction,
 } = useTransactions()
 const { allCards, loadAllCards } = useCards()
+const { allAccounts, loadAllAccounts } = useAccounts()
+
+const setFilter = (key, value) => {
+  filters.value[key] = value
+}
 
 const notice = ref('')
 // cardId → nome do cartão (sem dígitos), para a coluna "Pagamento"
@@ -60,6 +66,7 @@ onMounted(async () => {
     loadTransactions(),
     loadCategories(),
     loadAllCards().catch((err) => console.error('Erro ao carregar cartões:', err)),
+    loadAllAccounts().catch((err) => console.error('Erro ao carregar contas:', err)),
   ])
 })
 
@@ -89,7 +96,10 @@ const goToNewTransaction = () => {
     <TransactionsFilter
       :filters="filters"
       :categories="categories"
+      :accounts="allAccounts"
+      :cards="allCards"
       :isLoading="isLoading"
+      @update="setFilter"
       @apply="applyFilters"
       @clear="clearFilters"
     />
