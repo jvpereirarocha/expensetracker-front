@@ -6,8 +6,9 @@ const apiCards = '/api/v1/cards'
 const apiCategories = '/api/v1/categories'
 
 export const CARDS_PER_PAGE = 10
-// Máximo aceito pelo back; usado para carregar todas as categorias
+// Máximo aceito pelo back; usado para carregar todas as categorias e todos os cartões
 const ALL_CATEGORIES_PAGE_SIZE = 20
+const ALL_CARDS_PAGE_SIZE = 20
 
 // Contadores fora do state: identificam a requisição mais recente de faturas
 let latestInvoicesRequest = 0
@@ -16,6 +17,8 @@ let latestInvoiceRequest = 0
 export const useCardsStore = defineStore('cards', {
   state: () => ({
     cards: [],
+    // Todos os cartões (todas as páginas), para selects e nomes; não afeta a lista paginada
+    allCards: [],
     pagination: {
       page: 1,
       totalItems: 0,
@@ -60,6 +63,20 @@ export const useCardsStore = defineStore('cards', {
       } finally {
         this.isLoading = false
       }
+    },
+
+    async fetchAllCards() {
+      const all = []
+      let page = 1
+      while (page !== null && page !== undefined) {
+        const { data } = await api.get(`${apiCards}/`, {
+          params: { page, itemsPerPage: ALL_CARDS_PAGE_SIZE },
+        })
+        all.push(...data.cards)
+        page = data.next
+      }
+      this.allCards = all
+      return all
     },
 
     async fetchCard(id) {
@@ -127,6 +144,12 @@ export const useCardsStore = defineStore('cards', {
         if (requestId !== latestInvoiceRequest) return null
         throw error
       }
+    },
+
+    // Lança o erro original: quem chama mostra (modal de pagamento)
+    async payInvoice(cardId, invoiceId, paidAt) {
+      const { data } = await api.post(`${apiCards}/${cardId}/invoices/${invoiceId}/pay`, { paidAt })
+      return data
     },
 
     // Todas as páginas de categorias (transações só carrega a 1ª), para o nome nas compras

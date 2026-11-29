@@ -18,6 +18,9 @@ export function useTransactions() {
     category: '',
     typeOfTransaction: '',
     status: '',
+    paymentMethod: '',
+    accountId: '',
+    cardId: '',
   }
 
   const filters = ref({
@@ -59,17 +62,14 @@ export function useTransactions() {
     return category ? category.name : 'Desconhecida'
   }
 
-  const createTransaction = async (data) => {
-    await store.createTransaction(data)
-  }
+  // Objeto único ou lista de parcelas
+  const createTransaction = (data) => store.createTransaction(data)
 
   const getTransactionById = async (id) => {
     return await store.getTransactionById(id)
   }
 
-  const updateTransaction = async (id, data) => {
-    await store.updateTransaction(id, data)
-  }
+  const updateTransaction = (id, data) => store.updateTransaction(id, data)
 
   const deleteTransaction = async (id) => {
     await store.deleteTransaction(id)

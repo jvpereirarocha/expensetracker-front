@@ -135,7 +135,9 @@ export const useTransactionStore = defineStore('transaction', {
       this.isLoading = true
       this.error = null
       try {
-        await api.post(apiTransactions, transactionData)
+        // Objeto único ou lista de parcelas
+        const { data } = await api.post(apiTransactions, transactionData)
+        return data
       } catch (error) {
         if (error.response?.status === 422) {
           this.error = 'Erro de validação. Verifique os dados preenchidos.'
@@ -166,7 +168,8 @@ export const useTransactionStore = defineStore('transaction', {
       this.isLoading = true
       this.error = null
       try {
-        await api.put(`${apiTransactions}/${id}`, transactionData)
+        const { data } = await api.put(`${apiTransactions}/${id}`, transactionData)
+        return data
       } catch (error) {
         if (error.response?.status === 422) {
           this.error = 'Erro de validação. Verifique os dados preenchidos.'
