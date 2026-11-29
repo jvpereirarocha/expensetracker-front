@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import api from '@/app/api'
@@ -316,5 +316,110 @@ describe('CardDetailView', () => {
     await flushPromises()
 
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  describe('paying an invoice', () => {
+    const paidList = () =>
+      invoices.map((i) => (i.invoiceId === 4 ? { ...i, status: 'paid', paidAt: '08/11/2026' } : i))
+
+    const mockPay = () =>
+      api.post.mockImplementation(() => {
+        options.invoices = paidList()
+        options.detail = (id) => ({
+          data: { ...paidList().find((i) => i.invoiceId === id), purchases: [] },
+        })
+        return Promise.resolve({ data: { ...paidList()[1], purchases: [] } })
+      })
+
+    const openModal = async (wrapper) => {
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Pagar fatura')
+        .trigger('click')
+    }
+    const confirmButton = (wrapper) => wrapper.findAll('button').find((b) => b.text() === 'Pagar')
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 10, 29, 23, 30))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('opens the modal with the month, the total and today as default date', async () => {
+      mockApi()
+      const wrapper = await mountView()
+
+      await openModal(wrapper)
+
+      expect(wrapper.text()).toContain('Pagar fatura de janeiro/2027')
+      expect(wrapper.text()).toContain('Total: R$ 345,90')
+      expect(wrapper.find('#paidAt').element.value).toBe('2026-11-29')
+    })
+
+    it('sends today in local time as DD/MM/YYYY', async () => {
+      mockApi()
+      mockPay()
+      const wrapper = await mountView()
+      await openModal(wrapper)
+
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(api.post).toHaveBeenCalledWith('/api/v1/cards/1/invoices/4/pay', {
+        paidAt: '29/11/2026',
+      })
+    })
+
+    it('a chosen date is sent and, on success, the modal closes and the invoice shows Paga', async () => {
+      mockApi()
+      mockPay()
+      const wrapper = await mountView()
+      await openModal(wrapper)
+      await wrapper.find('#paidAt').setValue('2026-11-08')
+
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(api.post).toHaveBeenCalledWith('/api/v1/cards/1/invoices/4/pay', {
+        paidAt: '08/11/2026',
+      })
+      expect(wrapper.find('#paidAt').exists()).toBe(false)
+      expect(wrapper.find('[data-test="invoice-status"]').text()).toBe('Paga')
+      expect(wrapper.text()).toContain('Paga em 08/11/2026')
+      expect(wrapper.findAll('button').some((b) => b.text() === 'Pagar fatura')).toBe(false)
+    })
+
+    it('a 400 keeps the modal open with the backend message', async () => {
+      mockApi()
+      api.post.mockRejectedValueOnce(httpError(400, 'A fatura já está paga'))
+      const wrapper = await mountView()
+      await openModal(wrapper)
+
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('#paidAt').exists()).toBe(true)
+      expect(wrapper.text()).toContain('A fatura já está paga')
+    })
+
+    it('two clicks on Pagar send a single request', async () => {
+      mockApi()
+      let resolvePay
+      api.post.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolvePay = resolve
+          }),
+      )
+      const wrapper = await mountView()
+      await openModal(wrapper)
+
+      await confirmButton(wrapper).trigger('click')
+      await confirmButton(wrapper).trigger('click')
+      resolvePay({ data: { ...invoices[1], purchases: [] } })
+      await flushPromises()
+
+      expect(api.post).toHaveBeenCalledTimes(1)
+    })
   })
 })

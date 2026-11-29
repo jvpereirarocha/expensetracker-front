@@ -14,13 +14,15 @@ const props = defineProps({
   categoryName: { type: Function, required: true },
 })
 
-defineEmits(['older', 'newer'])
+defineEmits(['older', 'newer', 'pay'])
 
 // Mês da fatura = mês de referência (vencimento)
 const title = computed(
   () => `Fatura de ${monthName(props.invoice.referenceMonth)}/${props.invoice.referenceYear}`,
 )
 const status = computed(() => invoiceStatus[props.invoice.status])
+// Pagar só fatura aberta ou fechada (o back recusa a já paga)
+const canPay = computed(() => ['open', 'closed'].includes(props.invoice.status))
 </script>
 
 <template>
@@ -52,14 +54,24 @@ const status = computed(() => invoiceStatus[props.invoice.status])
           ›
         </button>
       </div>
-      <span
-        v-if="status"
-        data-test="invoice-status"
-        class="px-2.5 py-1 rounded-full text-xs font-medium"
-        :class="status.classes"
-      >
-        {{ status.label }}
-      </span>
+      <div class="flex items-center gap-3">
+        <span
+          v-if="status"
+          data-test="invoice-status"
+          class="px-2.5 py-1 rounded-full text-xs font-medium"
+          :class="status.classes"
+        >
+          {{ status.label }}
+        </span>
+        <button
+          v-if="canPay"
+          type="button"
+          class="px-3 py-1.5 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+          @click="$emit('pay')"
+        >
+          Pagar fatura
+        </button>
+      </div>
     </div>
 
     <p class="text-sm text-slate-500">
@@ -91,9 +103,22 @@ const status = computed(() => invoiceStatus[props.invoice.status])
         class="grid grid-cols-[auto_1fr_auto_auto] gap-4 py-3 text-sm"
       >
         <span class="text-slate-500">{{ purchase.registrationDate }}</span>
-        <span class="text-slate-800 truncate">{{ purchase.description }}</span>
+        <span class="text-slate-800 truncate">
+          {{ purchase.description }}
+          <span
+            v-if="purchase.installment"
+            data-test="purchase-installment"
+            class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs"
+            >{{ purchase.installment }}</span
+          >
+        </span>
         <span class="text-slate-500">{{ categoryName(purchase.categoryId) }}</span>
-        <span class="text-slate-800 font-medium text-right">{{ purchase.amount }}</span>
+        <span class="text-slate-800 font-medium text-right">
+          {{ purchase.amount }}
+          <span v-if="purchase.purchaseAmount" class="block text-xs font-normal text-slate-500">
+            de {{ purchase.purchaseAmount }}
+          </span>
+        </span>
       </li>
     </ul>
   </section>
