@@ -117,7 +117,7 @@ describe('cardsStore', () => {
     expect(api.post).toHaveBeenCalledWith('/api/v1/cards/', body)
 
     api.post.mockRejectedValueOnce(httpError(400, 'O limite deve ser maior que zero'))
-    await expect(store.createCard(body)).rejects.toThrow()
+    await expect(store.createCard(body)).rejects.toThrow('http')
     expect(store.error).toBe('O limite deve ser maior que zero')
   })
 
@@ -125,7 +125,7 @@ describe('cardsStore', () => {
     api.patch.mockRejectedValue(httpError(422, [{ msg: 'a' }, { msg: 'b' }]))
     const store = useCardsStore()
 
-    await expect(store.updateCard(5, { creditLimit: null })).rejects.toThrow()
+    await expect(store.updateCard(5, { creditLimit: null })).rejects.toThrow('http')
 
     expect(api.patch).toHaveBeenCalledWith('/api/v1/cards/5', { creditLimit: null })
     expect(store.error).toBe('a; b')

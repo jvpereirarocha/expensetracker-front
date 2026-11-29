@@ -31,6 +31,7 @@ describe('invoiceCycleFor', () => {
   )
 
   it('never maps two different closings to the same reference month (31×31, 2026–2028)', () => {
+    const conflicts = []
     for (let closingDay = 1; closingDay <= 31; closingDay++) {
       for (let dueDay = 1; dueDay <= 31; dueDay++) {
         const closingByRef = new Map()
@@ -40,13 +41,14 @@ describe('invoiceCycleFor', () => {
           const closing = cycle.closingDate.getTime()
           const seen = closingByRef.get(ref)
           if (seen !== undefined && seen !== closing) {
-            throw new Error(`closing ${closingDay} due ${dueDay}: ref ${ref} has two closings`)
+            conflicts.push(`closing ${closingDay} due ${dueDay}: ref ${ref} has two closings`)
           }
           closingByRef.set(ref, closing)
           day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
         }
       }
     }
+    expect(conflicts).toEqual([])
   }, 30000)
 })
 
