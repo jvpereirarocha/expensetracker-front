@@ -147,6 +147,49 @@ describe('TransactionsView', () => {
     expect(wrapper.text()).toContain('A compra pertence a uma fatura paga e não pode ser alterada')
   })
 
+  it('deleting the last rows of the last page goes back to the previous page', async () => {
+    let deleted = false
+    api.get.mockImplementation((url, config = {}) => {
+      if (url === '/api/v1/transactions') {
+        const page = config.params.page
+        const items = page === 2 && !deleted ? [transactions[2]] : page === 1 ? transactions : []
+        return Promise.resolve({
+          data: {
+            transactions: items,
+            page,
+            totalItems: 5,
+            totalOfPages: deleted ? 1 : 2,
+            itemsPerPage: 4,
+            prev: page > 1 ? page - 1 : null,
+            next: !deleted && page === 1 ? 2 : null,
+          },
+        })
+      }
+      if (url === '/api/v1/categories') return Promise.resolve({ data: { results: [] } })
+      if (url === '/api/v1/cards/') return Promise.resolve({ data: { cards, next: null } })
+      return Promise.resolve({ data: { accounts: [], next: null } })
+    })
+    api.delete.mockImplementation(() => {
+      deleted = true
+      return Promise.resolve({})
+    })
+    const wrapper = await mountView()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Próxima')
+      .trigger('click')
+    await flushPromises()
+
+    await row(wrapper, 'Notebook')
+      .findAll('button')
+      .find((b) => b.text() === 'Excluir')
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Nenhuma transação registrada')
+    expect(wrapper.text()).toContain('Padaria')
+  })
+
   it('shows the notice passed after saving installments', async () => {
     window.history.replaceState({ notice: 'Compra registrada em 10 parcelas' }, '')
     const wrapper = await mountView()

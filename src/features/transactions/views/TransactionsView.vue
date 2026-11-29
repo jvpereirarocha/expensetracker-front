@@ -53,7 +53,10 @@ const handleDelete = async (item) => {
   if (!confirm(deleteQuestion(item))) return
   try {
     await deleteTransaction(item.id)
-    await loadTransactions(pagination.value.page)
+    const page = pagination.value.page
+    await loadTransactions(page)
+    // Excluir um grupo de parcelas pode esvaziar a última página
+    if (transactions.value.length === 0 && page > 1) await loadTransactions(page - 1)
   } catch {
     // Sem recarregar: o erro do back (ex.: fatura paga) fica visível no topo
   }
