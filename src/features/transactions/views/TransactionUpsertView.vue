@@ -2,8 +2,14 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTransactions } from '@/features/transactions/composables/useTransactions'
+import { useAccounts } from '@/features/accounts/composables/useAccounts'
+import { useCards } from '@/features/cards/composables/useCards'
 import TransactionForm from '../components/TransactionForm.vue'
-import { toApiCurrency, fromApiCurrency, toApiDate, fromApiDate } from '@/utils/formatters'
+import {
+  buildTransactionPayload,
+  toTransactionForm,
+  installmentNotice,
+} from '@/features/transactions/utils/transactionPayload'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,30 +23,39 @@ const {
   getCategoryName,
   error: apiError,
 } = useTransactions()
+const { allAccounts, loadAllAccounts } = useAccounts()
+const { allCards, loadAllCards } = useCards()
 
 const isEditing = computed(() => !!route.params.id)
 const isLoading = ref(true)
 const isSaving = ref(false)
 
 const initialData = ref({})
+const notice = ref('')
+
+// Contas e cartões só alimentam os selects: uma falha não impede o formulário
+const accountsLoadFailed = ref(false)
+const cardsLoadFailed = ref(false)
+const loadOptional = (load, label, failed) =>
+  load().catch((err) => {
+    failed.value = true
+    console.error(`Erro ao carregar ${label}:`, err)
+  })
 
 onMounted(async () => {
   isLoading.value = true
   try {
-    // 1. Busca as categorias reais do backend
-    await loadCategories()
+    // Categorias, contas e cartões em paralelo
+    await Promise.all([
+      loadCategories(),
+      loadOptional(loadAllAccounts, 'contas', accountsLoadFailed),
+      loadOptional(loadAllCards, 'cartões', cardsLoadFailed),
+    ])
 
     if (isEditing.value) {
       const data = await getTransactionById(route.params.id)
-      initialData.value = {
-        description: data.description,
-        amount: fromApiCurrency(data.amount),
-        typeOfTransaction: data.typeOfTransaction,
-        category: getCategoryName(data.categoryId), // Lembre-se que o backend pede o NOME da categoria no POST
-        registrationDate: fromApiDate(data.registrationDate),
-        dueDate: fromApiDate(data.dueDate),
-        status: data.status || 'NOT_PAID',
-      }
+      initialData.value = toTransactionForm(data, getCategoryName)
+      notice.value = installmentNotice(data)
     }
   } catch (error) {
     console.error('Erro ao carregar dados:', error)
@@ -55,28 +70,21 @@ const handleCancel = () => {
 const handleSubmit = async (payload) => {
   isSaving.value = true
   try {
-    const apiPayload = {
-      description: payload.description,
-      amount: toApiCurrency(payload.amount), // Garante que é string
-      typeOfTransaction: payload.typeOfTransaction || 'expense',
-      category: payload.category, // O formulário deve emitir o nome da categoria
-      // registrationDate: toApiDate(payload.registrationDate),
-      registrationDate: payload.registrationDate
-        ? toApiDate(payload.registrationDate)
-        : toApiDate(new Date().toISOString().split('T')[0]),
-      dueDate: payload.dueDate ? toApiDate(payload.dueDate) : '',
-      status: payload.status || 'NOT_PAID',
-    }
+    const apiPayload = buildTransactionPayload(payload)
 
-    console.log('Enviando para a API do backend => ', apiPayload)
+    const saved = isEditing.value
+      ? await updateTransaction(route.params.id, apiPayload)
+      : await createTransaction(apiPayload)
 
-    if (isEditing.value) {
-      await updateTransaction(route.params.id, apiPayload)
+    // Lista de parcelas → avisa na lista de transações
+    if (Array.isArray(saved) && saved.length > 1) {
+      router.push({
+        name: 'Transactions',
+        state: { notice: `Compra registrada em ${saved.length} parcelas` },
+      })
     } else {
-      await createTransaction(apiPayload)
+      router.push({ name: 'Transactions' })
     }
-
-    router.push({ name: 'Transactions' })
   } catch (err) {
     console.error('Falha ao salvar transação:', err)
   } finally {
@@ -104,6 +112,14 @@ const handleSubmit = async (payload) => {
       <h1 class="text-2xl font-bold text-slate-900">
         {{ isEditing ? 'Editar Transação' : 'Nova Transação' }}
       </h1>
+    </div>
+
+    <div
+      v-if="notice"
+      data-test="installment-notice"
+      class="p-4 bg-amber-50 text-amber-800 rounded-lg text-sm border border-amber-100"
+    >
+      {{ notice }}
     </div>
 
     <div
@@ -144,6 +160,10 @@ const handleSubmit = async (payload) => {
       v-else
       :initialData="initialData"
       :categories="categories"
+      :accounts="allAccounts"
+      :cards="allCards"
+      :accountsLoadFailed="accountsLoadFailed"
+      :cardsLoadFailed="cardsLoadFailed"
       :isSaving="isSaving"
       @submit="handleSubmit"
       @cancel="handleCancel"

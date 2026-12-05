@@ -2,6 +2,9 @@
 import { watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { statusLabels } from '@/features/transactions/constants/statusLabels'
+import { paymentMethodLabels } from '@/features/transactions/constants/paymentMethods'
+import { accountDisplayName } from '@/features/accounts/utils/accountDisplay'
+import { cardDisplayName } from '@/features/cards/utils/cardDisplay'
 
 // O componente recebe o objeto de filtros, a lista de categorias e o status de loading
 const props = defineProps({
@@ -17,10 +20,22 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  accounts: {
+    type: Array,
+    default: () => [],
+  },
+  cards: {
+    type: Array,
+    default: () => [],
+  },
 })
 
 // Define os eventos que este componente pode disparar para o "pai"
-const emit = defineEmits(['apply', 'clear'])
+// `update` (chave, valor): filtros novos não mutam a prop; o pai atualiza o objeto
+const emit = defineEmits(['apply', 'clear', 'update'])
+
+const idOrEmpty = (value) => (value === '' ? '' : Number(value))
+const update = (key, value) => emit('update', key, value)
 
 // Lógica dos anos dinâmicos (Ano atual e os dois anteriores)
 const currentYear = new Date().getFullYear()
@@ -132,6 +147,53 @@ watch(
           <option value="">Selecione...</option>
           <option v-for="(item, key) in statusLabels" :key="key" :value="key">
             {{ item.label }}
+          </option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="filterPaymentMethod" class="text-sm font-medium text-slate-700">
+          Meio de pagamento
+        </label>
+        <select
+          id="filterPaymentMethod"
+          :value="filters.paymentMethod"
+          class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-600 bg-white text-sm"
+          @change="update('paymentMethod', $event.target.value)"
+        >
+          <option value="">Todos</option>
+          <option v-for="(label, key) in paymentMethodLabels" :key="key" :value="key">
+            {{ label }}
+          </option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="filterAccount" class="text-sm font-medium text-slate-700">Conta</label>
+        <select
+          id="filterAccount"
+          :value="filters.accountId"
+          class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-600 bg-white text-sm"
+          @change="update('accountId', idOrEmpty($event.target.value))"
+        >
+          <option value="">Todas</option>
+          <option v-for="account in accounts" :key="account.accountId" :value="account.accountId">
+            {{ accountDisplayName(account) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="filterCard" class="text-sm font-medium text-slate-700">Cartão</label>
+        <select
+          id="filterCard"
+          :value="filters.cardId"
+          class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-600 bg-white text-sm"
+          @change="update('cardId', idOrEmpty($event.target.value))"
+        >
+          <option value="">Todos</option>
+          <option v-for="card in cards" :key="card.cardId" :value="card.cardId">
+            {{ cardDisplayName(card) }}
           </option>
         </select>
       </div>

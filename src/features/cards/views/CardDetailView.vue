@@ -5,6 +5,7 @@ import { useAccounts } from '@/features/accounts/composables/useAccounts'
 import { useCards } from '@/features/cards/composables/useCards'
 import { useCardInvoices } from '@/features/cards/composables/useCardInvoices'
 import InvoicePanel from '@/features/cards/components/InvoicePanel.vue'
+import PayInvoiceModal from '@/features/cards/components/PayInvoiceModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { cardDisplayName, cardSchedule } from '@/features/cards/utils/cardDisplay'
 import { accountNamesById } from '@/features/cards/utils/accountNames'
@@ -22,7 +23,7 @@ const router = useRouter()
 
 const { loadAllAccounts } = useAccounts()
 const { getCard } = useCards()
-const { loadInvoices, loadInvoice, loadCategories, categoryName } = useCardInvoices()
+const { loadInvoices, loadInvoice, loadCategories, categoryName, payInvoice } = useCardInvoices()
 
 const cardId = computed(() => route.params.id)
 
@@ -160,6 +161,56 @@ onMounted(async () => {
   }
 })
 
+const isPayOpen = ref(false)
+const isPaying = ref(false)
+const payError = ref('')
+
+const openPay = () => {
+  payError.value = ''
+  isPayOpen.value = true
+}
+
+// Durante o pagamento o modal fica aberto: o resultado (ou o erro) aparece nele
+const closePay = () => {
+  if (!isPaying.value) isPayOpen.value = false
+}
+
+const confirmPay = async (paidAt) => {
+  if (isPaying.value) return
+  isPaying.value = true
+  payError.value = ''
+  const invoiceId = selectedId.value
+  try {
+    const paid = await payInvoice(cardId.value, invoiceId, paidAt)
+    isPayOpen.value = false
+    // A resposta já é a fatura paga: mostra antes (e mesmo se) o recarregamento falhar
+    if (paid?.invoiceId === invoiceId) {
+      invoiceDetail.value = paid
+      const markPaid = (list) =>
+        list.map((invoice) =>
+          invoice.invoiceId === invoiceId
+            ? { ...invoice, status: paid.status, paidAt: paid.paidAt }
+            : invoice,
+        )
+      allInvoices.value = markPaid(allInvoices.value)
+      yearInvoices.value = markPaid(yearInvoices.value)
+    }
+    // Recarrega a lista (status nos anos/setas) e a fatura atual (status e "Paga em")
+    const list = await loadInvoices(cardId.value)
+    if (!isActive) return
+    if (list) {
+      allInvoices.value = list
+      yearInvoices.value = invoicesOfYear(list, selectedYear.value)
+    }
+    await selectInvoice(invoiceId)
+  } catch (err) {
+    if (isPayOpen.value) payError.value = extractApiError(err, 'Erro ao pagar fatura.')
+    else invoiceError.value = extractApiError(err, 'Erro ao carregar faturas.')
+  } finally {
+    isPaying.value = false
+  }
+}
+
 const goToEdit = () => router.push({ name: 'CardEdit', params: { id: cardId.value } })
 </script>
 
@@ -216,8 +267,8 @@ const goToEdit = () => router.push({ name: 'CardEdit', params: { id: cardId.valu
         :categoryName="categoryName"
         @older="selectInvoice(around.older)"
         @newer="selectInvoice(around.newer)"
+        @pay="openPay"
       />
-
       <div
         v-else-if="invoiceError"
         class="p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100"
@@ -238,6 +289,15 @@ const goToEdit = () => router.push({ name: 'CardEdit', params: { id: cardId.valu
       >
         Nenhuma fatura ainda. As faturas aparecem quando você registrar compras no cartão.
       </div>
+
+      <PayInvoiceModal
+        :isOpen="isPayOpen"
+        :invoice="shownInvoice"
+        :isPaying="isPaying"
+        :error="payError"
+        @close="closePay"
+        @confirm="confirmPay"
+      />
     </template>
   </div>
 </template>

@@ -11,6 +11,7 @@ export function useCardInvoices() {
   const loadInvoices = (cardId, year = null) => store.fetchInvoices(cardId, year)
   const loadInvoice = (cardId, invoiceId) => store.fetchInvoice(cardId, invoiceId)
   const loadCategories = () => store.fetchAllCategories()
+  const payInvoice = (cardId, invoiceId, paidAt) => store.payInvoice(cardId, invoiceId, paidAt)
 
   // Sem categoria ou categoria não encontrada → "—"
   const categoryName = (categoryId) => {
@@ -25,6 +26,7 @@ export function useCardInvoices() {
     loadInvoices,
     loadInvoice,
     loadCategories,
+    payInvoice,
     categoryName,
   }
 }

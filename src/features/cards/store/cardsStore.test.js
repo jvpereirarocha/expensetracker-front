@@ -235,4 +235,44 @@ describe('cardsStore', () => {
 
     expect(store.categories).toEqual([])
   })
+
+  it('fetchAllCards follows next with itemsPerPage 20 without touching the paged list', async () => {
+    api.get
+      .mockResolvedValueOnce({ data: page([card({ cardId: 1 })], { next: 2 }) })
+      .mockResolvedValueOnce({ data: page([card({ cardId: 2 })], { page: 2, next: 3 }) })
+      .mockResolvedValueOnce({ data: page([card({ cardId: 3 })], { page: 3, next: null }) })
+    const store = useCardsStore()
+    store.cards = [card({ cardId: 99 })]
+
+    const all = await store.fetchAllCards()
+
+    expect(api.get.mock.calls.map(([url, { params }]) => [url, params])).toEqual([
+      ['/api/v1/cards/', { page: 1, itemsPerPage: 20 }],
+      ['/api/v1/cards/', { page: 2, itemsPerPage: 20 }],
+      ['/api/v1/cards/', { page: 3, itemsPerPage: 20 }],
+    ])
+    expect(all.map((c) => c.cardId)).toEqual([1, 2, 3])
+    expect(store.allCards.map((c) => c.cardId)).toEqual([1, 2, 3])
+    expect(store.cards.map((c) => c.cardId)).toEqual([99])
+    expect(store.pagination.page).toBe(1)
+  })
+
+  it('payInvoice posts paidAt and returns the paid invoice', async () => {
+    const paid = invoice({ status: 'paid', paidAt: '08/11/2026', purchases: [] })
+    api.post.mockResolvedValueOnce({ data: paid })
+    const store = useCardsStore()
+
+    await expect(store.payInvoice(1, 7, '08/11/2026')).resolves.toEqual(paid)
+    expect(api.post).toHaveBeenCalledWith('/api/v1/cards/1/invoices/7/pay', {
+      paidAt: '08/11/2026',
+    })
+  })
+
+  it('payInvoice rethrows the original error on 400', async () => {
+    const failure = httpError(400, 'A fatura já está paga')
+    api.post.mockRejectedValueOnce(failure)
+    const store = useCardsStore()
+
+    await expect(store.payInvoice(1, 7, '08/11/2026')).rejects.toBe(failure)
+  })
 })
