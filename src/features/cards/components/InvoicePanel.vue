@@ -103,12 +103,14 @@ const canPay = computed(() => ['open', 'closed'].includes(props.invoice.status))
         class="grid grid-cols-[auto_1fr_auto_auto] gap-4 py-3 text-sm"
       >
         <span class="text-slate-500">{{ purchase.registrationDate }}</span>
-        <span class="text-slate-800 truncate">
-          {{ purchase.description }}
+        <span class="flex items-center gap-1.5 min-w-0">
+          <span data-test="purchase-description" class="text-slate-800 truncate">{{
+            purchase.description
+          }}</span>
           <span
             v-if="purchase.installment"
             data-test="purchase-installment"
-            class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs"
+            class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs"
             >{{ purchase.installment }}</span
           >
         </span>

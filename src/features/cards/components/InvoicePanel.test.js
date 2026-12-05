@@ -47,6 +47,15 @@ describe('InvoicePanel', () => {
     expect(row.text()).toContain('de R$ 4.500,00')
   })
 
+  it('the badge stays outside the truncated description so it is never cut off', () => {
+    const row = rowOf(mountPanel(), 'Notebook')
+    const description = row.find('[data-test="purchase-description"]')
+    expect(description.text()).toBe('Notebook')
+    expect(description.classes()).toContain('truncate')
+    expect(description.find('[data-test="purchase-installment"]').exists()).toBe(false)
+    expect(row.find('[data-test="purchase-installment"]').classes()).toContain('shrink-0')
+  })
+
   it('a purchase without installment shows no badge and no total', () => {
     const row = rowOf(mountPanel(), 'Café')
     expect(row.find('[data-test="purchase-installment"]').exists()).toBe(false)
