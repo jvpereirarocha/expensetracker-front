@@ -402,6 +402,49 @@ describe('CardDetailView', () => {
       expect(wrapper.text()).toContain('A fatura já está paga')
     })
 
+    it('the modal cannot be closed while paying, so a failure still shows in it', async () => {
+      mockApi()
+      let rejectPay
+      api.post.mockImplementation(
+        () =>
+          new Promise((_, reject) => {
+            rejectPay = reject
+          }),
+      )
+      const wrapper = await mountView()
+      await openModal(wrapper)
+
+      await confirmButton(wrapper).trigger('click')
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Cancelar')
+        .trigger('click')
+      await wrapper.find('button[aria-label="Fechar"]').trigger('click')
+      expect(wrapper.find('#paidAt').exists()).toBe(true)
+
+      rejectPay(httpError(400, 'A fatura já está paga'))
+      await flushPromises()
+      expect(wrapper.find('#paidAt').exists()).toBe(true)
+      expect(wrapper.text()).toContain('A fatura já está paga')
+    })
+
+    it('a paid invoice shows as Paga even if reloading the list fails', async () => {
+      mockApi()
+      api.post.mockResolvedValueOnce({
+        data: { ...invoices[1], status: 'paid', paidAt: '29/11/2026', purchases: [] },
+      })
+      const wrapper = await mountView()
+      await openModal(wrapper)
+      options.invoicesError = httpError(500, 'Erro interno')
+      options.detail = () => httpError(500, 'Erro interno')
+
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="invoice-status"]').text()).toBe('Paga')
+      expect(wrapper.findAll('button').some((b) => b.text() === 'Pagar fatura')).toBe(false)
+    })
+
     it('two clicks on Pagar send a single request', async () => {
       mockApi()
       let resolvePay

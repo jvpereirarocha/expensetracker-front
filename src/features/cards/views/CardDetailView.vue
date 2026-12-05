@@ -170,14 +170,31 @@ const openPay = () => {
   isPayOpen.value = true
 }
 
+// Durante o pagamento o modal fica aberto: o resultado (ou o erro) aparece nele
+const closePay = () => {
+  if (!isPaying.value) isPayOpen.value = false
+}
+
 const confirmPay = async (paidAt) => {
   if (isPaying.value) return
   isPaying.value = true
   payError.value = ''
   const invoiceId = selectedId.value
   try {
-    await payInvoice(cardId.value, invoiceId, paidAt)
+    const paid = await payInvoice(cardId.value, invoiceId, paidAt)
     isPayOpen.value = false
+    // A resposta já é a fatura paga: mostra antes (e mesmo se) o recarregamento falhar
+    if (paid?.invoiceId === invoiceId) {
+      invoiceDetail.value = paid
+      const markPaid = (list) =>
+        list.map((invoice) =>
+          invoice.invoiceId === invoiceId
+            ? { ...invoice, status: paid.status, paidAt: paid.paidAt }
+            : invoice,
+        )
+      allInvoices.value = markPaid(allInvoices.value)
+      yearInvoices.value = markPaid(yearInvoices.value)
+    }
     // Recarrega a lista (status nos anos/setas) e a fatura atual (status e "Paga em")
     const list = await loadInvoices(cardId.value)
     if (!isActive) return
@@ -278,7 +295,7 @@ const goToEdit = () => router.push({ name: 'CardEdit', params: { id: cardId.valu
         :invoice="shownInvoice"
         :isPaying="isPaying"
         :error="payError"
-        @close="isPayOpen = false"
+        @close="closePay"
         @confirm="confirmPay"
       />
     </template>

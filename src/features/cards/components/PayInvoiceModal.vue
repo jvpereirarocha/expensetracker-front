@@ -56,7 +56,9 @@ const confirm = () => {
     </div>
 
     <template #footer>
-      <BaseButton variant="outline" @click="emit('close')">Cancelar</BaseButton>
+      <BaseButton variant="outline" :disabled="isPaying" @click="emit('close')"
+        >Cancelar</BaseButton
+      >
       <BaseButton variant="primary" :disabled="isPaying || !paidAt" @click="confirm"
         >Pagar</BaseButton
       >
