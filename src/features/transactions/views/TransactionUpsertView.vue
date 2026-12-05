@@ -34,8 +34,13 @@ const initialData = ref({})
 const notice = ref('')
 
 // Contas e cartões só alimentam os selects: uma falha não impede o formulário
-const loadOptional = (load, label) =>
-  load().catch((err) => console.error(`Erro ao carregar ${label}:`, err))
+const accountsLoadFailed = ref(false)
+const cardsLoadFailed = ref(false)
+const loadOptional = (load, label, failed) =>
+  load().catch((err) => {
+    failed.value = true
+    console.error(`Erro ao carregar ${label}:`, err)
+  })
 
 onMounted(async () => {
   isLoading.value = true
@@ -43,8 +48,8 @@ onMounted(async () => {
     // Categorias, contas e cartões em paralelo
     await Promise.all([
       loadCategories(),
-      loadOptional(loadAllAccounts, 'contas'),
-      loadOptional(loadAllCards, 'cartões'),
+      loadOptional(loadAllAccounts, 'contas', accountsLoadFailed),
+      loadOptional(loadAllCards, 'cartões', cardsLoadFailed),
     ])
 
     if (isEditing.value) {
@@ -157,6 +162,8 @@ const handleSubmit = async (payload) => {
       :categories="categories"
       :accounts="allAccounts"
       :cards="allCards"
+      :accountsLoadFailed="accountsLoadFailed"
+      :cardsLoadFailed="cardsLoadFailed"
       :isSaving="isSaving"
       @submit="handleSubmit"
       @cancel="handleCancel"

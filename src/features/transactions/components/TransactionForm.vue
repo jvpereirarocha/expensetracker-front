@@ -19,6 +19,8 @@ const props = defineProps({
   isSaving: { type: Boolean, default: false },
   accounts: { type: Array, default: () => [] },
   cards: { type: Array, default: () => [] },
+  accountsLoadFailed: { type: Boolean, default: false },
+  cardsLoadFailed: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['submit', 'cancel'])
@@ -182,6 +184,8 @@ const onSubmit = () => {
         :amount="amount"
         :accounts="accounts"
         :cards="cards"
+        :accountsLoadFailed="accountsLoadFailed"
+        :cardsLoadFailed="cardsLoadFailed"
         :error="showPaymentError ? paymentError : ''"
       />
 

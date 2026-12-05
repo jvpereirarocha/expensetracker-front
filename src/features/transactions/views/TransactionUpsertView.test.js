@@ -49,10 +49,15 @@ const httpError = (status, detail) =>
 
 let transaction = null
 let cardsFail = false
+let accountsFail = false
 const mockGets = () => {
   api.get.mockImplementation((url) => {
     if (url === '/api/v1/categories') return Promise.resolve({ data: { results: categories } })
-    if (url === '/api/v1/accounts/') return Promise.resolve({ data: { accounts, next: null } })
+    if (url === '/api/v1/accounts/') {
+      return accountsFail
+        ? Promise.reject(new Error('boom'))
+        : Promise.resolve({ data: { accounts, next: null } })
+    }
     if (url === '/api/v1/cards/') {
       return cardsFail
         ? Promise.reject(new Error('boom'))
@@ -82,6 +87,7 @@ describe('TransactionUpsertView', () => {
     route.params = {}
     transaction = null
     cardsFail = false
+    accountsFail = false
     mockGets()
   })
 
@@ -197,12 +203,22 @@ describe('TransactionUpsertView', () => {
     expect(wrapper.find('#desc').element.value).toBe('Notebook')
   })
 
-  it('a failure loading cards still opens the form', async () => {
+  it('a failure loading cards still opens the form and says the cards could not be loaded', async () => {
     cardsFail = true
     const wrapper = await mountView()
 
     expect(wrapper.find('form').exists()).toBe(true)
     await wrapper.find('#paymentMethod').setValue('credit_card')
-    expect(wrapper.text()).toContain('Nenhum cartão cadastrado')
+    expect(wrapper.text()).toContain('Não foi possível carregar os cartões')
+    expect(wrapper.text()).not.toContain('Nenhum cartão cadastrado')
+  })
+
+  it('a failure loading accounts says the accounts could not be loaded', async () => {
+    accountsFail = true
+    const wrapper = await mountView()
+
+    await wrapper.find('#paymentMethod').setValue('pix')
+    expect(wrapper.text()).toContain('Não foi possível carregar as contas')
+    expect(wrapper.text()).not.toContain('Nenhuma conta cadastrada')
   })
 })

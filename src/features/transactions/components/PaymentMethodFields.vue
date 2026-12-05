@@ -25,6 +25,9 @@ const props = defineProps({
   cards: { type: Array, default: () => [] },
   // Mensagem de validação vinda do formulário (conta/cartão não escolhido)
   error: { type: String, default: '' },
+  // Falha ao carregar as listas: não é o mesmo que "nenhuma cadastrada"
+  accountsLoadFailed: { type: Boolean, default: false },
+  cardsLoadFailed: { type: Boolean, default: false },
 })
 
 const methodOptions = computed(() =>
@@ -74,6 +77,9 @@ const previewIsError = computed(
         </option>
       </select>
     </template>
+    <p v-else-if="accountsLoadFailed" class="text-sm text-red-600 pt-6">
+      Não foi possível carregar as contas. Recarregue a página para tentar de novo.
+    </p>
     <p v-else class="text-sm text-slate-500 pt-6">
       Nenhuma conta cadastrada ·
       <RouterLink
@@ -106,6 +112,9 @@ const previewIsError = computed(
         </option>
       </select>
     </template>
+    <p v-else-if="cardsLoadFailed" class="text-sm text-red-600 pt-6">
+      Não foi possível carregar os cartões. Recarregue a página para tentar de novo.
+    </p>
     <p v-else class="text-sm text-slate-500 pt-6">
       Nenhum cartão cadastrado ·
       <RouterLink
